@@ -1,0 +1,1 @@
+"""Quiddre Flash package."""
