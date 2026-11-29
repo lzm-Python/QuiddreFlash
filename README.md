@@ -10,7 +10,7 @@ iOS 与 Samsung 设备识别工具，Windows 桌面端。当前版本只做识�
 - 每台设备独立卡片：机型名、序列号、当前模式徽章
 - 详情面板分组展示基本信息、连接信息（VID/PID、端口位置）、当前可执行操作
 - 无设备时给空状态引导，识别异常时在状态栏给出原因分类
-- 深色界面，跟随图标配色
+- 深色界面，平台徽章用 QPainter 矢量绘制，任意 DPI 下都清晰
 
 ## 识别原理
 
@@ -19,7 +19,11 @@ iOS 与 Samsung 设备识别工具，Windows 桌面端。当前版本只做识�
 1. 用 `SetupAPI` 的 `SetupDiGetClassDevs` 以 `USB` 枚举器 + `DIGCF_ALLCLASSES | DIGCF_PRESENT` 遍历当前在线的 USB 设备节点。之所以不用 USB 设备接口类枚举，是因为手机是复合设备，接口类枚举只能看到一部分子接口；按枚举器遍历能拿到父设备节点，而且设备在 DFU / Download 模式下即使没装驱动也仍然可见。
 2. 从设备实例 ID 里解出 VID / PID 与序列号，复合设备的 `&MI_xx` 子接口归并到父设备。
 3. 先用 PID 表判定模式，PID 表未命中时退回描述关键字（`DFU` / `Recovery` / `Download` / `MTP`），所以新机型也不会直接掉进未知。
-4. `adb`、`ideviceinfo` 只作为可选增强：装了就多读几个字段，没装不影响识别。
+
+## 图标策略
+
+- 界面内的平台徽章不用位图，由 `app/ui/vector_icons.py` 用 QPainter 直接画路径：Apple 是带刘海的圆角机身，Samsung 是带居中打孔的圆角机身，随窗口缩放不糊。
+- 应用图标（EXE 图标与标题栏）仍是位图，按 Windows 图标规范需要 ico 多尺寸。`tools/make_assets.py` 优先从 `assets/*.b64` 还原，缺失时调用 `tools/make_icon.py` 按几何参数重画。
 
 ## 构建
 
@@ -31,16 +35,14 @@ pwsh -File build.ps1
 
 产物在 `dist\QuiddreFlash.exe`，单文件、无控制台。
 
-构建脚本先调用 `tools/make_assets.py`，再跑 PyInstaller。
+## 体积
 
-## 图标
+37.6 MB → 24.7 MB。裁剪集中在 `QuiddreFlash.spec`，不靠命令行堆参数：
 
-仓库不携带二进制图标。`tools/make_assets.py` 的处理顺序是：
-
-1. 若存在 `assets/icon.ico.b64`、`assets/icon_256.png.b64`，解码还原成 `app.ico` 与 `app_256.png`，与发行版图标逐字节一致。
-2. 若没有，则调用 `tools/make_icon.py` 按几何参数重画一枚同源图标（紫色渐变底 + 白色 Q 环 + 折出环外的闪电尾）。
-
-所以克隆下来可以直接构建，但默认得到的是脚本重绘版；发行版用的是设计定稿导出的二进制。
+- `--optimize 2` 剥掉字节码里的文档字符串；只打包 `app.ico` 与 `app_256.png`，不再整目录带入
+- 分析阶段后按文件名过滤二进制：`opengl32sw.dll`（软件 OpenGL 兼容层，我们走系统原生 GL）19.7 MB、`libcrypto-3-x64.dll` + `libssl-3-x64.dll`（只被 QtNetwork 用）约 8 MB、`qt6network.dll`、`qt6svg.dll`，以及 `qtiff / qjpeg / qwebp / qgif` 四个用不到的图片插件
+- 保留 `qpng` 与 `qico`：界面 logo 走 PNG，窗口图标走 ICO
+- `upx=False`：UPX 对本例只多几十 KB，反而容易被杀软误报
 
 ## 目录
 
@@ -52,22 +54,14 @@ app/
     usbenum.py      SetupAPI USB 节点枚举（ctypes，零依赖）
     devices.py      VID/PID 分类、模式判定、能力推导
     scanner.py      后台轮询线程，只推变化
-    backends.py     adb / ideviceinfo 可选增强
   ui/
     theme.py        深色 QSS
+    vector_icons.py 平台徽章矢量绘制
     main_window.py  头部、设备卡片、详情面板、状态栏
-assets/             图标（构建时还原或重绘）
-tools/              无头探针、离屏渲染、窗口抓图、资源还原、图标重绘
-```
-
-## 调试
-
-```powershell
-python tools\probe.py              # 打印当前 USB 节点与识别结果
-python tools\probe.py --demo       # 用三台合成设备跑分类逻辑
-$env:QUIDDRE_DEBUG_DEMO="1"; python run.py    # 无真机时用合成设备看界面
-python tools\ui_smoke.py out.png --real        # 真实平台离屏渲染一张界面图
-python tools\capture_window.py "Quiddre Flash" out.png   # 抓取运行中的窗口
+assets/             应用图标（构建时还原或重绘）
+tools/
+  make_assets.py    图标还原
+  make_icon.py      图标几何重绘
 ```
 
 ## 已知限制

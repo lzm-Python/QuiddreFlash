@@ -10,22 +10,22 @@ from PySide6.QtWidgets import (
     QLabel,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QSplitter,
     QVBoxLayout,
     QWidget,
 )
 
-from ..core.backends import probe_backends
 from ..core.devices import (
     MODE_DFU,
     MODE_DOWNLOAD,
     MODE_NORMAL,
     MODE_RECOVERY,
-    VID_APPLE,
     Device,
 )
 from ..core.scanner import Scanner
 from ..paths import asset
+from .vector_icons import PlatformBadge
 
 
 class DeviceCard(QFrame):
@@ -43,10 +43,7 @@ class DeviceCard(QFrame):
         row.setContentsMargins(12, 10, 12, 10)
         row.setSpacing(12)
 
-        badge = QLabel("iOS" if device.vendor_id == VID_APPLE else "SAM")
-        badge.setObjectName("Badge")
-        badge.setAlignment(Qt.AlignCenter)
-        badge.setFixedSize(44, 44)
+        badge = PlatformBadge(device.platform)
         row.addWidget(badge, 0, Qt.AlignVCenter)
 
         text_col = QVBoxLayout()
@@ -172,7 +169,9 @@ class DetailPanel(QFrame):
         self._section("基本信息")
         self._hairline()
         self.content_layout.addWidget(Field("平台", device.platform))
-        self.content_layout.addWidget(Field("设备名称", device.name))
+        self.content_layout.addWidget(
+            Field("设备名称", device.name, mono=False)
+        )
         if device.model:
             self.content_layout.addWidget(Field("型号标识", device.model, mono=True))
         self.content_layout.addWidget(Field("当前模式", device.mode_label))
@@ -183,13 +182,11 @@ class DetailPanel(QFrame):
         self._section("连接信息")
         self._hairline()
         self.content_layout.addWidget(
-            Field(
-                "VID / PID",
-                "%04X / %04X" % (device.vendor_id, device.product_id),
-                mono=True,
-            )
+            Field("VID / PID", "%04X / %04X" % (device.vendor_id, device.product_id), mono=True)
         )
-        self.content_layout.addWidget(Field("设备描述", device.description or "—"))
+        self.content_layout.addWidget(
+            Field("设备描述", device.description or "—")
+        )
         self.content_layout.addWidget(
             Field("端口位置", device.location or "—", mono=True)
         )
@@ -197,7 +194,8 @@ class DetailPanel(QFrame):
 
         self._section("当前可执行操作")
         self._hairline()
-        self.content_layout.addWidget(Field("能力", "、".join(device.capabilities)))
+        caps = "、".join(device.capabilities)
+        self.content_layout.addWidget(Field("能力", caps))
 
         if device.mode == MODE_DFU:
             note = "设备处于 DFU，屏幕无显示，属正常状态。"
@@ -233,7 +231,6 @@ class MainWindow(QWidget):
         self._cards: dict[str, DeviceCard] = {}
         self._devices: dict[str, Device] = {}
         self._selected_key: str | None = None
-        self._backends = probe_backends()
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -338,7 +335,7 @@ class MainWindow(QWidget):
         row.setContentsMargins(24, 0, 24, 0)
         row.setSpacing(8)
 
-        self.status_label = QLabel("USB 枚举就绪 · %s" % self._backends.summary)
+        self.status_label = QLabel("USB 枚举就绪")
         self.status_label.setObjectName("StatusBar")
         row.addWidget(self.status_label)
         row.addStretch(1)
@@ -372,11 +369,7 @@ class MainWindow(QWidget):
         )
         modes = sorted({d.mode_label for d in devices})
         self.status_label.setText(
-            "USB 枚举就绪 · %s%s"
-            % (
-                " · ".join(modes) if modes else "等待设备接入",
-                "" if self._backends.any_available else " · 可选组件未安装",
-            )
+            "USB 枚举就绪 · %s" % (" · ".join(modes) if modes else "等待设备接入")
         )
 
     def _rebuild_list(self, devices: list[Device]) -> None:
