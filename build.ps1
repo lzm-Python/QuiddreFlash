@@ -1,5 +1,5 @@
 # Build Quiddre Flash into a single-file exe.
-# Run from the repository root:  pwsh -File build.ps1
+# Run from the repository root:  pwwsh -File build.ps1 -> see below
 
 $RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $RepoRoot
@@ -10,16 +10,8 @@ if ($LASTEXITCODE -ne 0) { throw "dependency install failed" }
 python tools\make_assets.py
 if ($LASTEXITCODE -ne 0) { throw "icon asset restore failed" }
 
-python -m PyInstaller `
-    --noconfirm `
-    --clean `
-    --onefile `
-    --windowed `
-    --name QuiddreFlash `
-    --icon "assets\app.ico" `
-    --add-data "assets;assets" `
-    "run.py"
-
+python -m PyInstaller --noconfirm --clean "QuiddreFlash.spec"
 if ($LASTEXITCODE -ne 0) { throw "build failed" }
 
-Write-Output "Built: $RepoRoot\dist\QuiddreFlash.exe"
+$exe = Join-Path $RepoRoot "dist\QuiddreFlash.exe"
+Write-Output ("Built: {0} ({1:N1} MB)" -f $exe, ((Get-Item $exe).Length / 1MB))
