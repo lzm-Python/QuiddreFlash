@@ -1,5 +1,5 @@
 # Build Quiddre Flash into a single-file exe.
-# Run from the repository root:  pwwsh -File build.ps1 -> see below
+# Run from the repository root:  pwsh -File build.ps1
 
 $RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $RepoRoot

@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-import os
-
 from PySide6.QtCore import QThread, Signal
 
-from .devices import Device, classify, demo_devices
+from .devices import Device, classify
 from .usbenum import list_usb_nodes
 
 
@@ -18,21 +16,18 @@ class Scanner(QThread):
         super().__init__(parent)
         self._interval = max(0.5, float(interval))
         self._running = True
-        self._demo = os.environ.get("QUIDDRE_DEBUG_DEMO") == "1"
 
     def stop(self) -> None:
         self._running = False
 
     def signature(self, devices: list[Device]) -> list[tuple]:
-        return [
-            (d.key, d.mode, d.description, d.location, d.name) for d in devices
-        ]
+        return [(d.key, d.mode, d.description, d.location, d.name) for d in devices]
 
     def run(self) -> None:
         last: list[tuple] | None = None
         while self._running:
             try:
-                devices = demo_devices() if self._demo else classify(list_usb_nodes())
+                devices = classify(list_usb_nodes())
                 current = self.signature(devices)
                 if current != last:
                     last = current
