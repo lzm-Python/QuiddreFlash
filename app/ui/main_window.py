@@ -237,6 +237,7 @@ class MainWindow(QWidget):
         root.setSpacing(0)
         root.addWidget(self._build_header())
         root.addWidget(self._build_body(), 1)
+        root.addWidget(self._build_copybar())
         root.addWidget(self._build_footer())
 
         self.scanner = Scanner(self)
@@ -325,6 +326,18 @@ class MainWindow(QWidget):
         wrapper_layout.setContentsMargins(0, 0, 0, 0)
         wrapper_layout.addWidget(splitter)
         return wrapper
+
+    def _build_copybar(self) -> QWidget:
+        bar = QFrame()
+        bar.setObjectName("StatusBar")
+        lay = QVBoxLayout(bar)
+        lay.setContentsMargins(24, 6, 24, 8)
+        lay.setSpacing(0)
+        lab = QLabel("© 2026 Quiddre (LZM). All Rights Reserved.\n本软件为 Quiddre 生态系统的一部分，遵循开源协议，30年不闭源。")
+        lab.setObjectName("StatusBar")
+        lab.setStyleSheet("font-size:10px;")
+        lay.addWidget(lab)
+        return bar
 
     def _build_footer(self) -> QWidget:
         footer = QFrame()
